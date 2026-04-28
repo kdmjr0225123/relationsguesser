@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RelationsGuessr — CSC285 Arc 4</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#fff;color:#1a1a1a;min-height:100vh;display:flex;justify-content:center;padding:2rem 1rem}
+.app{width:100%;max-width:540px}
+.hidden{display:none!important}
+@keyframes pop{0%{transform:scale(1)}50%{transform:scale(1.1)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+@keyframes fadein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.clue-card{padding:14px 18px;border-radius:12px;border:1.5px solid #e0e0e0;font-size:15px;color:#555;background:#f7f7f7;animation:fadein 0.4s ease;line-height:1.6;margin-bottom:8px}
+.clue-num{font-size:11px;font-weight:600;color:#aaa;margin-bottom:5px;letter-spacing:.08em}
+.guess-btn{padding:14px 10px;border:1.5px solid #ddd;border-radius:10px;font-size:13px;font-weight:500;cursor:pointer;background:#fff;color:#555;transition:all 0.15s;text-align:center;width:100%}
+.guess-btn:hover{border-color:#aaa;background:#f5f5f5;color:#1a1a1a}
+.guess-btn.correct{background:#EAF3DE;border-color:#3B6D11;color:#27500A;animation:pop 0.3s ease}
+.guess-btn.wrong{background:#FCEBEB;border-color:#A32D2D;color:#791F1F;pointer-events:none;opacity:0.5}
+.pts-pill{display:inline-block;padding:5px 14px;border-radius:20px;font-size:13px;font-weight:500;background:#f0f0f0;color:#888}
+.pts-pill.hot{background:#EAF3DE;color:#27500A}
+.lbl{font-size:11px;font-weight:600;color:#aaa;letter-spacing:.08em;margin-bottom:8px}
+.primary{width:100%;padding:16px;border:none;border-radius:12px;font-size:16px;font-weight:600;cursor:pointer;background:#1a1a1a;color:#fff}
+.primary:hover{opacity:0.85}
+.stat-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:2rem}
+.stat-box{border:0.5px solid #e8e8e8;border-radius:12px;padding:14px 8px;text-align:center}
+.stat-box .num{font-size:22px;font-weight:600;color:#1a1a1a}
+.stat-box .sub{font-size:11px;color:#aaa;margin-top:3px}
+.recap-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:0.5px solid #eee;font-size:14px}
+</style>
+</head>
+<body>
+<div class="app">
+
+<div id="home" style="padding:2rem 0">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.5rem">
+    <div>
+      <div class="lbl" style="margin-bottom:6px">MOREHOUSE · CSC285 · ARC 4</div>
+      <div style="font-size:36px;font-weight:700;line-height:1.1">RelationsGuessr</div>
+    </div>
+    <div style="font-size:30px">🎓</div>
+  </div>
+  <div style="font-size:15px;color:#555;margin-bottom:2rem;line-height:1.7">Clues drop one by one. Guess the relation property — the earlier you get it, the more points your squad earns. 5 terms, 5 rounds.</div>
+  <div class="stat-grid">
+    <div class="stat-box"><div class="num">5</div><div class="sub">rounds</div></div>
+    <div class="stat-box"><div class="num">3</div><div class="sub">clues max</div></div>
+    <div class="stat-box"><div class="num">500</div><div class="sub">pts possible</div></div>
+  </div>
+  <button class="primary" onclick="init()">Start — Round 1</button>
+</div>
+
+<div id="game" class="hidden" style="padding:1.25rem 0">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem">
+    <div>
+      <div class="lbl" id="round-lbl">ROUND 1 OF 5</div>
+      <div style="font-size:24px;font-weight:600;margin-top:2px">What am I?</div>
+    </div>
+    <div style="text-align:right">
+      <div style="font-size:11px;color:#aaa;margin-bottom:2px">score</div>
+      <div style="font-size:32px;font-weight:700" id="score-disp">0</div>
+    </div>
+  </div>
+  <div style="margin-bottom:1.25rem"><div id="pts-disp" class="pts-pill hot">+300 pts if you guess now</div></div>
+  <div id="clues-area" style="margin-bottom:1.5rem"></div>
+  <button id="next-clue-btn" onclick="revealClue()" style="width:100%;padding:13px;border:1.5px solid #ddd;border-radius:10px;font-size:14px;font-weight:500;cursor:pointer;background:#fff;color:#555;margin-bottom:1.25rem">Reveal next clue ↓</button>
+  <div class="lbl">MAKE YOUR GUESS</div>
+  <div id="guesses-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"></div>
+  <div id="feedback" style="margin-top:1rem;min-height:22px;font-size:14px;font-weight:500;text-align:center"></div>
+</div>
+
+<div id="between" class="hidden" style="padding:2rem 0;text-align:center">
+  <div class="lbl" id="b-label" style="margin-bottom:10px">CORRECT</div>
+  <div style="font-size:32px;font-weight:700;margin-bottom:6px" id="b-answer"></div>
+  <div style="font-size:15px;color:#555;margin-bottom:14px" id="b-pts"></div>
+  <div style="font-size:14px;color:#555;margin-bottom:2rem;padding:14px 18px;border-radius:12px;background:#f7f7f7;line-height:1.6;text-align:left" id="b-fact"></div>
+  <button class="primary" id="b-btn">Next round →</button>
+</div>
+
+<div id="final" class="hidden" style="padding:2rem 0;text-align:center">
+  <div class="lbl" style="margin-bottom:14px">MOREHOUSE · CSC285</div>
+  <div style="font-size:60px;font-weight:700;line-height:1" id="final-score">0</div>
+  <div style="font-size:14px;color:#aaa;margin-top:6px;margin-bottom:8px">out of 500 points</div>
+  <div style="font-size:18px;font-weight:600;margin-bottom:2rem" id="final-msg"></div>
+  <div style="border:0.5px solid #eee;border-radius:12px;padding:1.25rem;margin-bottom:2rem;text-align:left">
+    <div class="lbl" style="margin-bottom:10px">ROUND RECAP</div>
+    <div id="recap"></div>
+  </div>
+  <button class="primary" onclick="location.reload()">Play again</button>
+</div>
+
+</div>
+<script>
+const TERMS=[
+  {answer:'Reflexive',clues:['Every element has a relationship with itself.','On a diagram, every node has an arrow pointing back to itself.','Example: "is equal to" — 1=1, 2=2, always.'],fact:'Think of it as self-love — every element a is related to itself. Formally: (a,a) ∈ R for all a ∈ A.',options:['Reflexive','Symmetric','Transitive','Antisymmetric','Equivalence relation','Partial order']},
+  {answer:'Symmetric',clues:['If one person is related to another, it goes both ways.','Flip the pair and it still belongs in the relation.','Example: "is friends with" — if A is friends with B, B is friends with A.'],fact:'Symmetric means (a,b) ∈ R always implies (b,a) ∈ R. The relation works in both directions.',options:['Reflexive','Symmetric','Transitive','Antisymmetric','Equivalence relation','Partial order']},
+  {answer:'Transitive',clues:['Follow the chain — if A connects to B and B connects to C...','...then A must connect directly to C.','Example: if 1 < 2 and 2 < 3, then 1 < 3.'],fact:'Transitive closes the chain: (a,b) and (b,c) in R forces (a,c) into R.',options:['Reflexive','Symmetric','Transitive','Antisymmetric','Equivalence relation','Partial order']},
+  {answer:'Equivalence relation',clues:['I am a relation that checks three boxes at once.','I must be reflexive AND symmetric AND transitive.','I group elements into classes — like sorting students by their major.'],fact:'Equivalence relations partition a set into neat disjoint classes where every element belongs to exactly one group.',options:['Reflexive','Symmetric','Transitive','Antisymmetric','Equivalence relation','Partial order']},
+  {answer:'Antisymmetric',clues:['Two different elements cannot relate to each other in both directions.','If A relates to B and B relates to A, they must actually be the same element.','Example: "less than or equal to" — if a ≤ b and b ≤ a, then a = b.'],fact:'Antisymmetric ≠ "not symmetric." A relation can actually be both. The key: (a,b) and (b,a) together force a = b.',options:['Reflexive','Symmetric','Transitive','Antisymmetric','Equivalence relation','Partial order']},
+];
+
+let round=0,score=0,clueIdx=0,guessed=false,eliminated=new Set(),roundPts=300,roundLog=[];
+
+function show(id){['home','game','between','final'].forEach(s=>document.getElementById(s).classList.toggle('hidden',s!==id));}
+
+function init(){round=0;score=0;roundLog=[];loadRound();show('game');}
+
+function loadRound(){
+  clueIdx=0;guessed=false;eliminated=new Set();roundPts=300;
+  document.getElementById('round-lbl').textContent='ROUND '+(round+1)+' OF '+TERMS.length;
+  document.getElementById('score-disp').textContent=score;
+  document.getElementById('clues-area').innerHTML='';
+  document.getElementById('feedback').textContent='';
+  const ncb=document.getElementById('next-clue-btn');
+  ncb.style.opacity='1';ncb.style.pointerEvents='auto';
+  updatePts(300);buildGuesses();revealClue();
+}
+
+function revealClue(){
+  const t=TERMS[round];
+  if(clueIdx>=t.clues.length){const n=document.getElementById('next-clue-btn');n.style.opacity='0.3';n.style.pointerEvents='none';return;}
+  const card=document.createElement('div');
+  card.className='clue-card';
+  card.innerHTML='<div class="clue-num">CLUE '+(clueIdx+1)+'</div>'+t.clues[clueIdx];
+  document.getElementById('clues-area').appendChild(card);
+  clueIdx++;
+  roundPts=clueIdx===1?300:clueIdx===2?200:100;
+  if(clueIdx>=3){const n=document.getElementById('next-clue-btn');n.style.opacity='0.3';n.style.pointerEvents='none';}
+  updatePts(roundPts);
+}
+
+function updatePts(p){
+  const el=document.getElementById('pts-disp');
+  el.textContent='+'+p+' pts if you guess now';
+  el.className='pts-pill'+(p===300?' hot':'');
+}
+
+function buildGuesses(){
+  const grid=document.getElementById('guesses-grid');
+  grid.innerHTML='';
+  TERMS[round].options.forEach(opt=>{
+    const b=document.createElement('button');
+    b.className='guess-btn';b.textContent=opt;
+    b.onclick=()=>guess(opt,b);
+    grid.appendChild(b);
+  });
+}
+
+function guess(opt,btn){
+  if(guessed)return;
+  const t=TERMS[round];
+  if(opt===t.answer){
+    guessed=true;btn.classList.add('correct');
+    score+=roundPts;
+    document.getElementById('score-disp').textContent=score;
+    document.getElementById('feedback').style.color='#27500A';
+    document.getElementById('feedback').textContent='Correct! +'+roundPts+' points';
+    document.querySelectorAll('.guess-btn').forEach(b=>b.style.pointerEvents='none');
+    document.getElementById('next-clue-btn').style.opacity='0.3';
+    document.getElementById('next-clue-btn').style.pointerEvents='none';
+    roundLog.push({term:t.answer,pts:roundPts,got:true});
+    setTimeout(()=>showBetween(true,roundPts),900);
+  } else {
+    btn.classList.add('wrong');eliminated.add(opt);
+    document.getElementById('feedback').style.color='#A32D2D';
+    document.getElementById('feedback').textContent='Not quite — try another or grab a clue';
+    if(eliminated.size===t.options.length-1){
+      guessed=true;
+      document.querySelectorAll('.guess-btn').forEach(b=>{if(!b.classList.contains('wrong'))b.classList.add('correct');});
+      roundLog.push({term:t.answer,pts:0,got:false});
+      setTimeout(()=>showBetween(false,0),900);
+    }
+  }
+}
+
+function showBetween(correct,pts){
+  const t=TERMS[round];
+  document.getElementById('b-label').textContent=correct?'CORRECT ✓':'THE ANSWER WAS';
+  document.getElementById('b-answer').textContent=t.answer;
+  document.getElementById('b-pts').textContent=correct?'+'+pts+' points · Total: '+score:'0 points this round · Total: '+score;
+  document.getElementById('b-fact').textContent=t.fact;
+  round++;
+  const btn=document.getElementById('b-btn');
+  if(round>=TERMS.length){btn.textContent='See final score →';btn.onclick=showFinal;}
+  else{btn.textContent='Round '+(round+1)+' →';btn.onclick=()=>{loadRound();show('game');};}
+  show('between');
+}
+
+function showFinal(){
+  document.getElementById('final-score').textContent=score;
+  const pct=Math.round(score/500*100);
+  document.getElementById('final-msg').textContent=pct===100?'Unreal. Perfect score — Morehouse represent! 🏆':pct>=80?"Excellent work — y'all know your relations!":pct>=60?'Solid showing. Review a couple and run it back.':'Keep studying — the exam is coming!';
+  document.getElementById('recap').innerHTML=roundLog.map(r=>'<div class="recap-row"><span style="font-weight:500">'+r.term+'</span><span style="font-weight:600;color:'+(r.got?'#27500A':'#A32D2D')+'">'+(r.got?'+'+r.pts+' pts':'missed')+'</span></div>').join('');
+  show('final');
+}
+</script>
+</body>
+</html>
